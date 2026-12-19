@@ -102,12 +102,17 @@ if not RELAY_POWER_ENABLED and not BUTTON_ENABLED:
         time.sleep_ms(400)
 
 # Disable the cloud relay until CLOUD_HOST points at the deployed Worker
-# (LAN control and the graceful jobs keep working without it).
-if CLOUD_ENABLED and (not CLOUD_HOST or "YOURSUBDOMAIN" in CLOUD_HOST):
+# (LAN control and the graceful jobs keep working without it). An empty
+# TOKEN (the committed default - the real one is a local secret) disables
+# it too: unauthenticated polls would be rejected anyway.
+if CLOUD_ENABLED and (not TOKEN or not CLOUD_HOST or "YOURSUBDOMAIN" in CLOUD_HOST):
     CLOUD_ENABLED = False
-    print(
-        "PiReset: CLOUD_HOST not set - cloud relay disabled (LAN control still works)"
-    )
+    print("PiReset: cloud relay disabled (set CLOUD_HOST and TOKEN) - LAN still works")
+
+# Fail closed on an empty token: "" would otherwise match ?tok= and let
+# anyone in. A freshly flashed, unconfigured board must refuse to act.
+if not TOKEN:
+    print("PiReset: TOKEN empty - every command rejected (set one in config.py)")
 
 # --- Output pins (constructed at their idle level in one step) --------------
 # ch1: coil DE-ENERGIZED at idle -> NC closed -> server powered.
@@ -504,7 +509,8 @@ def handle_request(line):
     path, _, query_str = target.partition("?")
     query = _parse_query(query_str)
 
-    if query.get("tok") != TOKEN:
+    # `not TOKEN`: empty-config fail-closed guard ("" would match ?tok=).
+    if not TOKEN or query.get("tok") != TOKEN:
         return "403 Forbidden", {"error": "bad token"}, None
 
     if path == "/status":

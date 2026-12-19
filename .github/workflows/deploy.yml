@@ -4,12 +4,19 @@
 #   1. Cloudflare dashboard -> Account API Tokens -> Create Token ->
 #      "Edit Cloudflare Workers" template, scoped to your account only.
 #   2. GitHub repo -> Settings -> Secrets and variables -> Actions:
-#        CLOUDFLARE_API_TOKEN  = that token
+#        CLOUDFLARE_API_TOKEN  = that API token
 #        CLOUDFLARE_ACCOUNT_ID = your account id
-#   3. Push to main with any change under worker/ -> tests run, then deploy.
+#        TOKEN                 = the shared control secret
+#                                (openssl rand -hex 8 - the SAME value as
+#                                TOKEN in your local firmware/config.py and
+#                                worker/.dev.vars; never committed, this
+#                                repo is public)
+#   3. Push to main with any change under worker/ -> tests run, then the
+#      deploy uploads the code AND the TOKEN secret in one step.
 #
-# The deploy URL (https://pireset.<sub>.workers.dev) is printed in the job
-# log on first deploy; put it in firmware/config.py as CLOUD_HOST.
+# The "Show URL" step prints the deploy URL
+# (https://pireset.<sub>.workers.dev); put it in firmware/config.py as
+# CLOUD_HOST.
 #
 # Workflow: day-to-day work happens on `dev`. Merging dev into main (or
 # any push to main) triggers this workflow, which tests then deploys.
@@ -38,15 +45,37 @@ jobs:
 
       - name: Test
         working-directory: worker
+        env:
+          TOKEN: ${{ secrets.TOKEN }}
         run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::GitHub secret TOKEN is not set - same value as TOKEN in your firmware/config.py (see the workflow header)"
+            exit 1
+          fi
+          # Tests authenticate with TOKEN; normally it lives in the
+          # gitignored worker/.dev.vars, so write a throwaway copy for this
+          # run only (runner disk, never committed).
+          printf 'TOKEN=%s\n' "$TOKEN" > .dev.vars
           npm ci
           npx tsc --noEmit
           npx tsc --noEmit -p test/tsconfig.json
           npx vitest run
 
       - name: Deploy Worker
+        id: deploy
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: worker
+          # --secrets-file deploys the code and sets the TOKEN secret in
+          # one operation, using the .dev.vars the Test step wrote.
+          # Deliberately NOT wrangler-action's `secrets:` input: it uploads
+          # BEFORE deploying, so it would target a Worker that does not
+          # exist yet on the very first run.
+          command: deploy --secrets-file .dev.vars
+
+      - name: Show URL
+        run: |
+          echo "PiReset deployed: ${{ steps.deploy.outputs.deployment-url }}"
+          echo "Put that URL's host into firmware/config.py as CLOUD_HOST."

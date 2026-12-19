@@ -207,7 +207,11 @@ import config  # noqa: E402
 import main  # noqa: E402
 
 ORIG_DO_PROBE = main._do_probe
-TOK = config.TOKEN
+# config.py ships TOKEN = "" (the repo is public - the real token is a
+# local secret), so inject one into the module-under-test for the bulk of
+# the suite; the empty-token fail-closed guard is checked explicitly below.
+TOK = "offline-test-token-0123456789"
+main.TOKEN = TOK
 
 
 def req(path):
@@ -269,6 +273,19 @@ check(
 
 # 3. auth / routing
 check("bad token -> 403", req("/status?tok=wrong")[0] == "403 Forbidden")
+# empty-token fail-closed guard: an unconfigured board refuses everything,
+# including a request whose tok= matches the empty default.
+_saved_tok = main.TOKEN
+main.TOKEN = ""
+check(
+    "empty token -> 403 even with matching empty tok=",
+    req("/status?tok=")[0] == "403 Forbidden",
+)
+check(
+    "empty token -> 403 without tok",
+    req("/status")[0] == "403 Forbidden",
+)
+main.TOKEN = _saved_tok
 check("unknown path -> 404", req("/nope?tok=%s" % TOK)[0] == "404 Not Found")
 check(
     "POST -> 405",
@@ -647,8 +664,8 @@ check(
 
 # 17. config sanity + cloud placeholder guard
 check(
-    "token set and non-trivial",
-    config.TOKEN not in ("", "CHANGE_ME") and len(config.TOKEN) >= 12,
+    "shipped config TOKEN is empty (real token is a local secret)",
+    config.TOKEN == "",
 )
 check(
     "at least one hardware channel enabled",

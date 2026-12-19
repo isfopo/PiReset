@@ -10,13 +10,11 @@
     "enabled": true,
     "head_sampling_rate": 1
   },
-  // Deliberate tradeoff: the token is a shared URL secret that already lives
-  // in firmware/config.py in this repo, and the blast radius of a leak is
-  // "someone can reboot my server" - which the owner accepts.
-  // To harden instead: delete TOKEN from here and run `wrangler secret put TOKEN`.
-  "vars": {
-    "TOKEN": "9604a29d6fd13b3f"
-  },
+  // Deliberately no vars.TOKEN: this repo is public, so the token never
+  // lives in it. The deployed Worker reads TOKEN as a Cloudflare secret -
+  // CI uploads it from the GitHub repo secret TOKEN after the deploy step
+  // (see .github/workflows/deploy.yml). Local dev and tests read the
+  // gitignored worker/.dev.vars instead.
   "durable_objects": {
     "bindings": [{ "name": "MAILBOX", "class_name": "PiResetMailbox" }]
   },

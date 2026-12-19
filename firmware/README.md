@@ -12,8 +12,12 @@ MicroPython for the Raspberry Pi Pico W. Two files go on the board:
    - `WIFI_SSID` / `WIFI_PASSWORD`
    - `PROBE_HOST` — your Pi 5's LAN IP (reserve it in DHCP; the probe
      verifies the server by reading its SSH banner on port 22)
-   - `TOKEN` — rotate it if this repo ever leaves your machine:
-     `openssl rand -hex 8` (must match the Worker's `TOKEN`, see below)
+   - `TOKEN` — **required before flashing**: the file ships empty and the
+     firmware fails closed (every request 403, cloud disabled) until you
+     set one. The repo is public, so the real value is never committed —
+     it lives only in your local copy. `openssl rand -hex 8`; the same
+     value goes in `worker/.dev.vars` and the GitHub secret `TOKEN`
+     (see "Cloud relay setup").
    - Build choice: leave `RELAY_POWER_ENABLED = True` for Build B (with
      the USB-C splice); set it `False` for Build A (button-only, Pico
      powered from the Pi's header 5V).
@@ -72,6 +76,9 @@ CGNAT, no router changes at all.
 
 ```
 cd worker
+# local tests read TOKEN from this gitignored file; use the SAME value
+# as TOKEN in firmware/config.py
+echo "TOKEN=$(openssl rand -hex 8)" > .dev.vars
 npm install
 npm test          # 6 tests against the real Workers runtime, no account needed
 npm run typecheck
@@ -86,13 +93,19 @@ Deploy — two options:
   1. Cloudflare dashboard → Account API tokens → Create token → the
      **Edit Cloudflare Workers** template, scoped to your account.
   2. GitHub repo → Settings → Secrets and variables → Actions, add
-     `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID`.
+     `CLOUDFLARE_API_TOKEN` (that API token), `CLOUDFLARE_ACCOUNT_ID`,
+     and `TOKEN` (your control secret — same value as `TOKEN` in your
+     local `config.py`). CI writes it to a throwaway `.dev.vars` for the
+     test run and uploads it to the Worker as a Cloudflare secret; the
+     token never appears in the repo.
   3. Merge `dev` into `main` (or push `main` directly) with any change
      under `worker/`. The first run prints the URL; firmware-only pushes
      don't trigger a deploy.
 
-- **Manual:** `npx wrangler login && npm run deploy` from `worker/`
-  (fine for the first deploy or from a laptop).
+- **Manual:** `npx wrangler login && npm run deploy` from `worker/`, then
+  set the secret once: `npx wrangler secret put TOKEN` (same value as
+  `config.py`; prompts for the value). `wrangler dev` doesn't need this —
+  it reads `.dev.vars`.
 
 Then:
 
@@ -109,10 +122,10 @@ Then:
    curl -X POST "https://pireset.<sub>.workers.dev/cmd?tok=<TOKEN>&action=restart"
    ```
 
-The token must be identical in `firmware/config.py` and
-`worker/wrangler.jsonc` (`TOKEN`). To move the Worker side out of the
-repo: delete the `vars` block from `wrangler.jsonc` and run
-`wrangler secret put TOKEN`.
+The token never lives in this repo (it's public). One value, three
+places, none committed: `TOKEN` in your local `firmware/config.py`,
+`TOKEN=` in the gitignored `worker/.dev.vars` (local tests), and the
+GitHub secret `TOKEN` (CI uploads it to the Worker).
 
 ## Bring-up order (important)
 

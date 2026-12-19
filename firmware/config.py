@@ -8,9 +8,15 @@ WIFI_PASSWORD = "YOUR_WIFI_PASSWORD"
 # Shared secret used by BOTH the LAN endpoints and the Worker URL.
 #   http://<pico-ip>/cycle?tok=<TOKEN>
 #   https://pireset.<sub>.workers.dev/ui?tok=<TOKEN>
-# Generate a fresh one with:  openssl rand -hex 8
-# Must equal TOKEN in worker/wrangler.jsonc.
-TOKEN = "9604a29d6fd13b3f"
+# THE REPO IS PUBLIC, SO THE TOKEN NEVER LIVES HERE. This ships empty and
+# the firmware fails closed (every request 403, cloud relay off) until
+# you set it in YOUR LOCAL COPY before flashing - never commit the value.
+# Generate one:  openssl rand -hex 8
+# The SAME value goes in three places, none committed:
+#   1. here, in the local config.py you actually flash
+#   2. worker/.dev.vars  ->  TOKEN=<value>  (local worker tests)
+#   3. GitHub repo secret TOKEN (CI deploys it as the Worker's secret)
+TOKEN = ""
 
 # --- Hardware channels (pick your build) ---
 # Build B (full): relay ch1 cuts the 5V line (USB-C splice) AND relay ch2

@@ -201,15 +201,19 @@ poll. Free-tier numbers comfortably cover a 10 s poll cadence.
   LAN-only until you deploy and configure it.
 
 **Security posture (deliberate):** one shared token in the URL, checked
-with a timing-safe compare, is the whole model — worst case anyone can
-reboot your server, which you deemed acceptable. Two hardening notes:
+with a timing-safe compare, is the whole model — worst case anyone who
+learns it can reboot your server, which you deemed acceptable. Two notes:
 
+- The repo is **public, so the token never lives in it.**
+  `firmware/config.py` ships `TOKEN = ""` and the firmware **fails
+  closed** (every request 403, cloud relay disabled) until you set your
+  own; the deployed Worker reads it as a **Cloudflare secret** that CI
+  uploads from the GitHub secret `TOKEN`; local tests read the
+  gitignored `worker/.dev.vars`. One value, three places, none
+  committed.
 - The Pico has no CA bundle in RAM, so TLS server certificates are **not
   verified** — a network-level MITM could impersonate the Worker. The
   threat model accepts this; to harden later, embed a pinned cert/CA.
-- The token lives in this repo (`config.py` + `wrangler.jsonc`). Rotate
-  with `openssl rand -hex 8` in both places if the repo ever leaves your
-  machine, or move the Worker side to `wrangler secret put TOKEN`.
 
 ## Failure modes
 
