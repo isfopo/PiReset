@@ -21,7 +21,7 @@
  */
 
 import { DurableObject } from "cloudflare:workers";
-import uiHtml from "./ui.html";
+import html from "./frontend/index.html";
 
 export interface Env {
   MAILBOX: DurableObjectNamespace<PiResetMailbox>;
@@ -88,7 +88,7 @@ export default {
 
     // Phone-friendly control page: /ui?tok=<TOKEN>
     if (path === "/ui") {
-      return new Response(uiHtml, {
+      return new Response(html, {
         headers: { "content-type": "text/html; charset=utf-8" },
       });
     }
