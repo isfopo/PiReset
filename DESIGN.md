@@ -148,8 +148,8 @@ data"). Cut it in the middle:
 (the board ORs the supplies). Pico W + WiFi ≈ under 200 mA, both coils
 ~150 mA briefly — negligible against the 5 A budget.
 
-LED: solid = WiFi connected, off = not. Slow blink forever = `config.py`
-missing/broken (both channels held idle). Fast blink = no hardware
+LED: solid = WiFi connected, off = not. Fast blink forever = `config.py`
+missing/broken (both channels held idle). Slow blink = no hardware
 channel enabled in config.
 
 ## Graceful restart — how it works
@@ -188,8 +188,9 @@ which would make command delivery laggy and nondeterministic; a DO is
 strongly consistent — a command queued now is visible to the very next
 poll. Free-tier numbers comfortably cover a 10 s poll cadence.
 
-- You → Worker: `POST /cmd?tok=..&action=on|off|cycle|restart[&secs=]`,
-  or the phone-friendly `GET /ui?tok=..` page.
+- You → Worker: `GET or POST /cmd?tok=..&action=on|off|cycle|restart[&secs=]`
+  (a POST body of `{action, secs}` JSON also works), or the phone-friendly
+  `GET /ui?tok=..` page.
 - Worker → Pico: command stored in the DO; the Pico's next `POST /poll`
   delivers it; the Pico acks it on the following poll (ack = "received
   and acted on", not "job finished" — watch `/status` for job progress).

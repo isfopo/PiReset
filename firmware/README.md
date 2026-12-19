@@ -41,8 +41,8 @@ MicroPython for the Raspberry Pi Pico W. Two files go on the board:
    mpremote          # opens the REPL; replug or press reset to see boot
    ```
 
-   LED solid = WiFi connected. Blinking forever = `config.py` missing or
-   broken. Fast blink = both hardware channels disabled in config.
+   LED solid = WiFi connected. Fast blink forever = `config.py` missing
+   or broken. Slow blink = both hardware channels disabled in config.
 
 The cloud relay stays **off** (LAN-only) until you deploy the Worker and
 set `CLOUD_HOST` — the firmware prints a note and disables it
