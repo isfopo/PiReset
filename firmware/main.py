@@ -695,7 +695,7 @@ def handle_cloud_cmd(cmd):
     """Execute one command from the cloud mailbox. Returns secs-to-cycle for
     a hard cycle (caller blocks on it), else None. Sets pending_ack once a
     command is executed or deliberately dropped (busy/invalid)."""
-    global pending_ack
+    global pending_ack, last_action
     action = cmd.get("action")
     cid = cmd.get("id")
 
@@ -724,6 +724,9 @@ def handle_cloud_cmd(cmd):
         return None
     if action == "cycle":
         err, secs = _do_cycle(cmd.get("secs"))
+        if err:
+            # Button-only build: record it instead of a silent no-op.
+            last_action = "cycle: FAILED (needs the Build B relay channel)"
         return None if err else secs
     # restart
     err, secs = _do_restart(cmd.get("secs"))

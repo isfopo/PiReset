@@ -18,9 +18,10 @@ MicroPython for the Raspberry Pi Pico W. Two files go on the board:
      it lives only in your local copy. `openssl rand -hex 8`; the same
      value goes in `worker/.dev.vars` and the GitHub secret `TOKEN`
      (see "Cloud relay setup").
-   - Build choice: leave `RELAY_POWER_ENABLED = True` for Build B (with
-     the USB-C splice); set it `False` for Build A (button-only, Pico
-     powered from the Pi's header 5V).
+   - Build: the shipped default is button-only (`RELAY_POWER_ENABLED =
+     False`, Pico powered from the Pi's header 5V). Flip it to `True`
+     only when you do the Build B hard-cut upgrade (DESIGN.md →
+     "Next steps: Build B").
 3. Copy with [mpremote](https://docs.micropython.org/en/latest/reference/mpremote.html)
    from the repo root, per `requirements.txt`:
 
@@ -55,11 +56,11 @@ All GET with `?tok=<TOKEN>`, port 80:
 | GET                          | Effect                                              |
 |------------------------------|-----------------------------------------------------|
 | `/status?tok=T`              | power, server up/down/unknown, active job, last action, cloud state, fw |
-| `/on?tok=T`                  | restore power + wake tap (never rate-limited)       |
+| `/on?tok=T`                  | wake tap — harmless if already up (never rate-limited) |
 | `/off?tok=T`                 | graceful shutdown via the button (starts a job)     |
-| `/off?tok=T&hard=1`          | hard relay cut, holds off (needs Build B)           |
-| `/cycle?tok=T&secs=5`        | hard cut 3–30 s then restore (needs Build B)        |
-| `/restart?tok=T`             | graceful restart job; hard cycle on relay-only builds |
+| `/off?tok=T&hard=1`          | hard relay cut, holds off — 400 until the Build B upgrade |
+| `/cycle?tok=T&secs=5`        | hard cut 3–30 s then restore — 400 until the Build B upgrade |
+| `/restart?tok=T`             | graceful restart job (probe → shutdown → wake); PMIC force-off on stall |
 
 - `off`/`cycle`/`restart` are rate-limited to one per `MIN_CMD_INTERVAL`
   (default 20 s); `status` and `on` never are.
@@ -114,8 +115,10 @@ Then:
 2. Bookmark the control page on your phone:
    `https://pireset.<sub>.workers.dev/ui?tok=<TOKEN>`
 3. Test from cellular: the page shows `device: Ns ago`, power state and
-   the event log; `Restart (graceful)` / `Hard cycle` / `Shut down` /
-   `Power on` queue commands the Pico picks up within ~10 s.
+   the event log; `Restart (graceful)` / `Shut down` / `Power on` queue
+   commands the Pico picks up within ~10 s. (`Hard cycle` needs the
+   Build B upgrade — on this build the Pico acks it and records the
+   failure in `last_action`.)
 4. Plain curl works too:
 
    ```
@@ -132,19 +135,23 @@ GitHub secret `TOKEN` (CI uploads it to the Worker).
 Do **not** attach the Pi 5 until the bench steps pass. Full details and
 multimeter checks in `../DESIGN.md`:
 
-0. Relay module alone: continuity/polarity, idle = ch1 NC closed, ch2 NO
-   open.
-1. Bench: dummy load through the splice; exercise every LAN endpoint.
-2. Fail-safe: pull the Pico's power tap mid-cut — load must come back ON.
+0. Relay module alone: continuity/polarity — idle = ch2 NO open (ch1 NC
+   closed on the module itself).
+1. Bench: Pico on USB power, exercise the LAN endpoints (`/cycle` and
+   `/off?hard=1` should answer 400).
+2. Fail-safe: kill the Pico's power mid-job — the relay must release,
+   server unaffected.
 3. J2 with the Pi on the bench before it goes in service.
-4. Then in-service attach, voltage check, and finally the cloud tests.
+4. Then in-service attach and finally the cloud tests.
 
 ## Config flags worth knowing (config.py)
 
-- `RELAY_POWER_ENABLED` / `BUTTON_ENABLED` — the two hardware channels
-  (Build B = both True; Build A = relay False).
+- `RELAY_POWER_ENABLED` / `BUTTON_ENABLED` — the two hardware channels.
+  Shipped default: button only (`RELAY_POWER_ENABLED = False`); flip it
+  for the Build B hard-cut upgrade.
 - `RELAY_ACTIVE_LOW` / `BUTTON_ACTIVE_LOW` — trigger polarity of the
-  relay module; if `/off?hard=1` behaves backwards, these are inverted.
+  relay module; if the button channel behaves backwards, these are
+  inverted.
 - `RELAY_PIN` / `BUTTON_PIN` — GP18/GP19 defaults (physical pins 24/25).
 - `SHUTDOWN_TIMEOUT_S`, `BOOT_TIMEOUT_S`, `MAX_BOOT_ATTEMPTS`,
   `BUTTON_TAP_MS`, `BUTTON_HOLD_MS` — graceful job tuning.

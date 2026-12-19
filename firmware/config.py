@@ -18,12 +18,14 @@ WIFI_PASSWORD = "YOUR_WIFI_PASSWORD"
 #   3. GitHub repo secret TOKEN (CI deploys it as the Worker's secret)
 TOKEN = ""
 
-# --- Hardware channels (pick your build) ---
-# Build B (full): relay ch1 cuts the 5V line (USB-C splice) AND relay ch2
-#                 bridges the Pi 5 J2 power-button pads. Both True.
-# Build A (button-only): no USB-C splice at all; Pico taps 5V from the Pi's
-#                 GPIO header instead. RELAY_POWER_ENABLED=False.
-RELAY_POWER_ENABLED = True  # ch1: 5V cut through NC contact (needs splice)
+# --- Hardware channels ---
+# Current build (A, button-only): relay ch2 bridges the Pi 5 J2
+# power-button pads - graceful off/restart, PMIC force-off escalation,
+# wake. ch1 (hard 5V cut) is unused for now.
+# The 2-channel module is deliberate: the Build B upgrade (ch1 into the
+# USB-C VBUS, DESIGN.md -> "Next steps: Build B") is then just the splice
+# plus flipping RELAY_POWER_ENABLED to True - no parts to swap.
+RELAY_POWER_ENABLED = False  # ch1: 5V hard cut - reserved for Build B
 BUTTON_ENABLED = True  # ch2: J2 power-button bridge through NO contact
 RELAY_PIN = 18  # GP18 = physical pin 24 (GND next door, pin 23)
 BUTTON_PIN = 19  # GP19 = physical pin 25

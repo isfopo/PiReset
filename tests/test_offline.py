@@ -250,12 +250,22 @@ def run_ticks(n):
 # =============================================================================
 # 1. fail-safe init: both channels idle at boot (server ON, button released)
 # =============================================================================
-check(
-    "relay initialized de-energized (server ON at boot)",
-    main.relay.value() == 1 and main.relay.history == [1] and main.power_on is True,
-)
+if config.RELAY_POWER_ENABLED:
+    check(
+        "relay initialized de-energized (server ON at boot)",
+        main.relay.value() == 1 and main.relay.history == [1] and main.power_on is True,
+    )
+else:
+    check("Build A: no relay pin constructed at boot", main.relay is None)
 check("button initialized released", main.btn.value() == 1 and main.btn.history == [1])
 check("no job at boot", main.job is None)
+
+# The shipped default is Build A (button-only), but the suite must keep
+# covering the relay (Build B) paths too: install a relay pin exactly as
+# main's own boot code would have, and enable the flag from here on.
+if main.relay is None:
+    main.relay = machine.Pin(config.RELAY_PIN, machine.Pin.OUT, value=main._COIL_OFF)
+    main.RELAY_POWER_ENABLED = True
 
 # 2. status
 st, body, act = req("/status?tok=%s" % TOK)
@@ -651,6 +661,18 @@ check(
 main._cloud_fail_streak = 0
 main._cloud_due_ms = None
 
+# 15b. button-only build: cloud cycle is acked and recorded as failed
+reset_state()
+saved_flags = (main.RELAY_POWER_ENABLED, main.BUTTON_ENABLED)
+main.RELAY_POWER_ENABLED = False
+_cloud_r = main.handle_cloud_cmd({"id": "cx", "action": "cycle", "secs": 5})
+check(
+    "Build A cloud cycle acked and recorded as FAILED",
+    _cloud_r is None and main.pending_ack == "cx" and "FAILED" in main.last_action,
+)
+main.RELAY_POWER_ENABLED, main.BUTTON_ENABLED = saved_flags
+reset_state()
+
 # 16. chunked-response fallback decoder
 hdr = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked"
 check(
@@ -670,6 +692,10 @@ check(
 check(
     "at least one hardware channel enabled",
     config.RELAY_POWER_ENABLED or config.BUTTON_ENABLED,
+)
+check(
+    "shipped default is Build A (button-only; hard cut is the Build B upgrade)",
+    config.RELAY_POWER_ENABLED is False and config.BUTTON_ENABLED is True,
 )
 check("cut duration within clamp range", 3 <= config.CUT_SECS <= 30)
 check("probe host configured", bool(config.PROBE_HOST))
