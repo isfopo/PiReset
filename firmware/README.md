@@ -116,9 +116,10 @@ Then:
    `https://pireset.<sub>.workers.dev/ui?tok=<TOKEN>`
 3. Test from cellular: the page shows `device: Ns ago`, power state and
    the event log; `Restart (graceful)` / `Shut down` / `Power on` queue
-   commands the Pico picks up within ~10 s. (`Hard cycle` needs the
-   Build B upgrade — on this build the Pico acks it and records the
-   failure in `last_action`.)
+   commands the Pico picks up within ~10 s. (The UI's `Hard cycle`
+   button is commented out in `worker/src/ui.html` until Build B; the
+   `/cmd` API still accepts `action=cycle`, which the Pico acks and
+   records as failed on this build.)
 4. Plain curl works too:
 
    ```

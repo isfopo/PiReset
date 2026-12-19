@@ -52,7 +52,11 @@
             <button class="restart" onclick="cmd('restart')">
                 Restart (graceful)
             </button>
+            <!-- Hidden until the Build B hard-cut upgrade (DESIGN.md ->
+                 "Next steps: Build B"): on the button-only build the Pico
+                 acks 'cycle' and records a failure instead of acting.
             <button class="hard" onclick="cmd('cycle')">Hard cycle</button>
+            -->
             <button class="off" onclick="cmd('off')">Shut down</button>
             <button class="on" onclick="cmd('on')">Power on</button>
         </div>
