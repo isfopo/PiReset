@@ -1,0 +1,118 @@
+<!doctype html>
+<html>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>PiReset</title>
+        <style>
+            body {
+                font-family: system-ui, sans-serif;
+                background: #111;
+                color: #eee;
+                max-width: 480px;
+                margin: 24px auto;
+                padding: 0 16px;
+            }
+            button {
+                font-size: 18px;
+                padding: 14px 18px;
+                margin: 6px 4px;
+                border: 0;
+                border-radius: 10px;
+                color: #fff;
+            }
+            .restart {
+                background: #2e7d32;
+            }
+            .hard {
+                background: #b23900;
+            }
+            .off {
+                background: #555;
+            }
+            .on {
+                background: #1565c0;
+            }
+            pre {
+                background: #1c1c1c;
+                padding: 12px;
+                border-radius: 10px;
+                overflow: auto;
+                font-size: 13px;
+            }
+            .muted {
+                color: #888;
+            }
+        </style>
+    </head>
+    <body>
+        <h1>PiReset</h1>
+        <div id="out" class="muted">loading&hellip;</div>
+        <div>
+            <button class="restart" onclick="cmd('restart')">
+                Restart (graceful)
+            </button>
+            <button class="hard" onclick="cmd('cycle')">Hard cycle</button>
+            <button class="off" onclick="cmd('off')">Shut down</button>
+            <button class="on" onclick="cmd('on')">Power on</button>
+        </div>
+        <pre id="json">-</pre>
+        <div class="muted">events</div>
+        <pre id="log">-</pre>
+        <script>
+            const tok = new URLSearchParams(location.search).get("tok");
+            async function cmd(action) {
+                const r = await fetch("/cmd?tok=" + tok + "&action=" + action, {
+                    method: "POST",
+                });
+                document.getElementById("out").textContent =
+                    "queued: " + action + " (" + r.status + ")";
+                refresh();
+            }
+            async function refresh() {
+                try {
+                    const s = await (await fetch("/status?tok=" + tok)).json();
+                    const seen =
+                        s.pico_seen_s_ago == null
+                            ? "never"
+                            : s.pico_seen_s_ago + "s ago";
+                    const job =
+                        s.pico && s.pico.job
+                            ? s.pico.job.kind +
+                              "/" +
+                              s.pico.job.stage +
+                              " " +
+                              s.pico.job.elapsed_s +
+                              "s"
+                            : "idle";
+                    document.getElementById("out").textContent =
+                        "device: " +
+                        seen +
+                        " | power: " +
+                        (s.pico ? s.pico.power : "?") +
+                        " | last: " +
+                        (s.pico ? s.pico.last_action : "?") +
+                        " | job: " +
+                        job +
+                        (s.pending ? " | PENDING: " + s.pending.action : "");
+                    document.getElementById("json").textContent =
+                        JSON.stringify(s, null, 1);
+                    document.getElementById("log").textContent = (s.log || [])
+                        .slice(0, 12)
+                        .map(
+                            (e) =>
+                                new Date(e.ts).toLocaleTimeString() +
+                                " " +
+                                e.ev,
+                        )
+                        .join("\n");
+                } catch (e) {
+                    document.getElementById("out").textContent =
+                        "status fetch failed";
+                }
+            }
+            refresh();
+            setInterval(refresh, 5000);
+        </script>
+    </body>
+</html>

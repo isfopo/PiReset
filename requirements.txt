@@ -1,0 +1,16 @@
+# PiReset host-side tooling (runs on your laptop, not on the Pico).
+# The firmware itself is MicroPython and needs none of this.
+#
+# Setup:
+#   python3 -m venv .venv
+#   source .venv/bin/activate
+#   pip install -r requirements.txt
+#
+# Then:
+#   python tests/test_offline.py              # offline firmware tests (stdlib only)
+#   mpremote cp firmware/config.py :config.py # flash to the Pico W over USB
+#   mpremote cp firmware/main.py  :main.py
+#   mpremote reset
+
+# Official MicroPython remote tool: flash files, open a REPL, reset the board
+mpremote>=0.4

@@ -1,0 +1,16 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+
+# macOS
+.DS_Store
+
+# Node / wrangler (worker/)
+node_modules/
+worker/.wrangler/
+worker/dist/
+worker/.dev.vars
+

@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pireset",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-01",
+  "workers_dev": true,
+  // compat date kept <= the workerd version bundled with local test tooling
+  // (2026-08-22 as of vitest-pool-workers 0.23); nothing here needs newer.
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
+  // Deliberate tradeoff: the token is a shared URL secret that already lives
+  // in firmware/config.py in this repo, and the blast radius of a leak is
+  // "someone can reboot my server" - which the owner accepts.
+  // To harden instead: delete TOKEN from here and run `wrangler secret put TOKEN`.
+  "vars": {
+    "TOKEN": "9604a29d6fd13b3f"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "MAILBOX", "class_name": "PiResetMailbox" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PiResetMailbox"] }]
+}

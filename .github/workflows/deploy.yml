@@ -1,0 +1,52 @@
+# Deploys the PiReset cloud relay (worker/) to Cloudflare on push to main.
+#
+# Setup (one-time):
+#   1. Cloudflare dashboard -> Account API Tokens -> Create Token ->
+#      "Edit Cloudflare Workers" template, scoped to your account only.
+#   2. GitHub repo -> Settings -> Secrets and variables -> Actions:
+#        CLOUDFLARE_API_TOKEN  = that token
+#        CLOUDFLARE_ACCOUNT_ID = your account id
+#   3. Push to main with any change under worker/ -> tests run, then deploy.
+#
+# The deploy URL (https://pireset.<sub>.workers.dev) is printed in the job
+# log on first deploy; put it in firmware/config.py as CLOUD_HOST.
+#
+# Workflow: day-to-day work happens on `dev`. Merging dev into main (or
+# any push to main) triggers this workflow, which tests then deploys.
+#
+# Only worker/ and this file trigger a deploy: pushes that only touch
+# firmware or docs do not re-upload the Worker.
+
+name: Deploy Worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "worker/**"
+      - ".github/workflows/deploy.yml"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Test
+        working-directory: worker
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npx tsc --noEmit -p test/tsconfig.json
+          npx vitest run
+
+      - name: Deploy Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
